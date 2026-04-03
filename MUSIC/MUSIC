@@ -1,1478 +1,776 @@
 --[[
-    ✨✨✨ LUXURY STUDIO BOOMBOX — PERFECTED FINAL EDITION ✨✨✨
-    
-    All bugs fixed. All features working. Premium design.
-    
-    FEATURES:
-      • 3:2 Aspect Ratio, 85% of Screen
-      • Custom Background Image with 30% Transparency
-      • Spinning Vinyl Record with Groove Rings
-      • 60-Bar Spectrum Visualizer (Cyan→Magenta Gradient)
-      • Volume Slider (0% – 200%)
-      • Speed Slider (0.5x – 2.0x)
-      • Song Progress Bar with Time Display
-      • Play / Pause / Stop Controls
-      • Save Tracks to Local Playlist (music.txt)
-      • Delete Tracks from Playlist
-      • Floating Orb Widget with Padlock Lock/Unlock
-      • Single-Click to Restore UI from Orb
-      • Drag Orb Only When Unlocked
-      • Drag Main Window from Top Bar
-      • Smooth Hover Animations on All Buttons
-      • Now Playing Display
-      • Glassmorphism Theme with Neon Accents
+    🎛️ STUDIO PRO BOOMBOX — V.FINAL
+    Aspect Ratio: 4:2 (2.0)
+    Theme: Professional Glass / Symmetrical Dark Mode
+    Background: Opaque Anime Art (ID: 721891673)
 ]]
 
--- ================================================================
---  SECTION 1 : SERVICES
--- ================================================================
-local TweenService       = game:GetService("TweenService")
-local RunService         = game:GetService("RunService")
-local HttpService        = game:GetService("HttpService")
-local UserInputService   = game:GetService("UserInputService")
-local Players            = game:GetService("Players")
-local LocalPlayer        = Players.LocalPlayer
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local UserInputService = game:GetService("UserInputService")
+local Players = game:GetService("Players")
 
 -- ================================================================
---  SECTION 2 : SAFE UI PARENT DETECTION
+--  SEC 1: SAFE PARENT DETECTION
 -- ================================================================
 local guiParent = nil
-
--- Try gethui() first (best for most executors)
-pcall(function()
-    guiParent = gethui and gethui()
-end)
-
--- Try CoreGui second
+pcall(function() guiParent = gethui and gethui() end)
 if not guiParent then
-    pcall(function()
-        local cg = game:GetService("CoreGui")
-        local _ = cg.Name  -- Test if accessible
-        guiParent = cg
-    end)
+    pcall(function() local cg = game:GetService("CoreGui"); local _ = cg.Name; guiParent = cg end)
 end
+if not guiParent then guiParent = Players.LocalPlayer:WaitForChild("PlayerGui") end
 
--- Fallback to PlayerGui
-if not guiParent then
-    guiParent = LocalPlayer:WaitForChild("PlayerGui")
-end
-
--- Destroy any old UI safely
 pcall(function()
-    local old = guiParent:FindFirstChild("LuxuryBoomboxUI")
+    local old = guiParent:FindFirstChild("StudioProBoombox")
     if old then old:Destroy() end
 end)
 
 -- ================================================================
---  SECTION 3 : LOCAL FILE SYSTEM (music.txt)
+--  SEC 2: FILE SYSTEM
 -- ================================================================
 local SAVE_FILE = "music.txt"
-
-local function loadSongsFromFile()
-    local songs = {}
+local function loadSongs()
+    local s = {}
     pcall(function()
         if isfile and isfile(SAVE_FILE) then
-            local raw = readfile(SAVE_FILE)
-            local decoded = HttpService:JSONDecode(raw)
-            if type(decoded) == "table" then
-                songs = decoded
-            end
+            local d = HttpService:JSONDecode(readfile(SAVE_FILE))
+            if type(d) == "table" then s = d end
         end
     end)
-    return songs
+    return s
 end
-
-local function writeSongsToFile(songs)
-    pcall(function()
-        if writefile then
-            writefile(SAVE_FILE, HttpService:JSONEncode(songs))
-        end
-    end)
+local function writeSongs(s)
+    pcall(function() if writefile then writefile(SAVE_FILE, HttpService:JSONEncode(s)) end end)
 end
-
-local function addSongToFile(name, id)
-    local songs = loadSongsFromFile()
-    table.insert(songs, { Name = tostring(name), ID = tostring(id) })
-    writeSongsToFile(songs)
+local function addSong(n, id)
+    local s = loadSongs(); table.insert(s, {Name=tostring(n), ID=tostring(id)}); writeSongs(s)
 end
-
-local function removeSongFromFile(index)
-    local songs = loadSongsFromFile()
-    if index >= 1 and index <= #songs then
-        table.remove(songs, index)
-        writeSongsToFile(songs)
-    end
+local function removeSong(i)
+    local s = loadSongs(); if i>=1 and i<=#s then table.remove(s, i); writeSongs(s) end
 end
 
 -- ================================================================
---  SECTION 4 : SOUND OBJECT
+--  SEC 3: AUDIO SYSTEM
 -- ================================================================
--- Remove any leftover sound from previous runs
 for _, obj in pairs(workspace:GetChildren()) do
-    if obj:IsA("Sound") and obj.Name == "LuxuryBoomboxSound" then
-        obj:Destroy()
-    end
+    if obj:IsA("Sound") and obj.Name == "StudioProSound" then obj:Destroy() end
 end
-
 local sound = Instance.new("Sound")
-sound.Name = "LuxuryBoomboxSound"
+sound.Name = "StudioProSound"
 sound.Volume = 1
 sound.PlaybackSpeed = 1
 sound.Looped = true
 sound.Parent = workspace
 
 -- ================================================================
---  SECTION 5 : THEME PALETTE
+--  SEC 4: THEME & UTILS
 -- ================================================================
-local C = {}
-C.BgDeep       = Color3.fromRGB(5, 5, 10)
-C.BgDark       = Color3.fromRGB(12, 12, 18)
-C.BgPanel      = Color3.fromRGB(18, 18, 28)
-C.BgInput      = Color3.fromRGB(28, 28, 42)
-C.Cyan         = Color3.fromRGB(0, 220, 255)
-C.CyanDark     = Color3.fromRGB(0, 150, 180)
-C.Magenta      = Color3.fromRGB(200, 0, 255)
-C.MagentaDark  = Color3.fromRGB(140, 0, 180)
-C.Green        = Color3.fromRGB(50, 220, 120)
-C.GreenDark    = Color3.fromRGB(30, 160, 80)
-C.Red          = Color3.fromRGB(255, 60, 80)
-C.RedDark      = Color3.fromRGB(180, 40, 55)
-C.Yellow       = Color3.fromRGB(255, 200, 50)
-C.White        = Color3.fromRGB(240, 240, 255)
-C.TextSub      = Color3.fromRGB(140, 140, 165)
-C.Grey         = Color3.fromRGB(80, 80, 100)
-C.DarkGrey     = Color3.fromRGB(40, 40, 55)
-C.VinylDark    = Color3.fromRGB(15, 15, 18)
-C.VinylGroove  = Color3.fromRGB(30, 30, 38)
+local Theme = {
+    Black       = Color3.fromRGB(8, 8, 12),
+    Panel       = Color3.fromRGB(15, 15, 20),
+    PanelLight  = Color3.fromRGB(25, 25, 32),
+    Outline     = Color3.fromRGB(50, 50, 65),
+    White       = Color3.fromRGB(240, 240, 245),
+    Grey        = Color3.fromRGB(140, 140, 155),
+    Accent      = Color3.fromRGB(0, 220, 255),
+    Accent2     = Color3.fromRGB(180, 0, 255),
+    Red         = Color3.fromRGB(255, 50, 80),
+    Green       = Color3.fromRGB(40, 220, 120),
+}
 
--- ================================================================
---  SECTION 6 : UTILITY FUNCTIONS
--- ================================================================
 local function tw(obj, props, dur)
-    if not obj or not obj.Parent then return end
-    local t = TweenService:Create(
-        obj,
-        TweenInfo.new(dur or 0.2, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
-        props
-    )
-    t:Play()
-    return t
+    local t = TweenService:Create(obj, TweenInfo.new(dur or 0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props)
+    t:Play(); return t
 end
 
-local function addCorner(parent, radius)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(0, radius or 8)
-    c.Parent = parent
-    return c
-end
-
-local function addFullCircle(parent)
-    local c = Instance.new("UICorner")
-    c.CornerRadius = UDim.new(1, 0)
-    c.Parent = parent
-    return c
-end
-
-local function addStroke(parent, col, thick)
-    local s = Instance.new("UIStroke")
-    s.Color = col or C.Grey
-    s.Thickness = thick or 1
-    s.Parent = parent
-    return s
-end
-
-local function addGradStroke(parent, c1, c2, thick, rot)
-    local s = Instance.new("UIStroke")
-    s.Thickness = thick or 2
-    s.Parent = parent
-    local g = Instance.new("UIGradient")
-    g.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, c1 or C.Cyan),
-        ColorSequenceKeypoint.new(1, c2 or C.Magenta)
-    })
-    g.Rotation = rot or 0
-    g.Parent = s
-    return s, g
-end
-
-local function fmtTime(sec)
-    if not sec or sec ~= sec then return "0:00" end
-    local m = math.floor(sec / 60)
-    local s = math.floor(sec % 60)
-    return string.format("%d:%02d", m, s)
-end
-
-local function hoverPop(btn, grow)
-    grow = grow or 1.08
-    local origSize = btn.Size
-    local bigSize = UDim2.new(
-        origSize.X.Scale * grow, origSize.X.Offset,
-        origSize.Y.Scale * grow, origSize.Y.Offset
-    )
-    btn.MouseEnter:Connect(function() tw(btn, {Size = bigSize}, 0.15) end)
-    btn.MouseLeave:Connect(function() tw(btn, {Size = origSize}, 0.15) end)
-end
-
-local function hoverColor(btn, normalCol, hoverCol)
-    btn.MouseEnter:Connect(function() tw(btn, {BackgroundColor3 = hoverCol}, 0.15) end)
-    btn.MouseLeave:Connect(function() tw(btn, {BackgroundColor3 = normalCol}, 0.15) end)
-end
+local function addCorner(p, r) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, r or 4); c.Parent = p; return c end
+local function addCircle(p) local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = p; return c end
+local function addStroke(p, c, t) local s = Instance.new("UIStroke"); s.Color = c or Theme.Outline; s.Thickness = t or 1; s.Parent = p; return s end
+local function fmtTime(s) if not s or s~=s then return "0:00" end; return string.format("%d:%02d", math.floor(s/60), math.floor(s%60)) end
 
 -- ================================================================
---  SECTION 7 : ROOT SCREENGUI
+--  SEC 5: MAIN GUI & 4:2 ASPECT RATIO
 -- ================================================================
 local ScreenGui = Instance.new("ScreenGui")
-ScreenGui.Name = "LuxuryBoomboxUI"
+ScreenGui.Name = "StudioProBoombox"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = guiParent
 
--- ================================================================
---  SECTION 8 : MAIN WINDOW FRAME (3:2 Ratio, 85% Screen)
--- ================================================================
 local MainFrame = Instance.new("Frame")
 MainFrame.Name = "MainFrame"
 MainFrame.Size = UDim2.new(0.85, 0, 0.85, 0)
 MainFrame.Position = UDim2.new(0.075, 0, 0.075, 0)
-MainFrame.BackgroundColor3 = C.BgDeep
-MainFrame.BackgroundTransparency = 0.85
+MainFrame.BackgroundColor3 = Theme.Black
+MainFrame.BackgroundTransparency = 0 -- NO BACKGROUND TRANSPARENCY
 MainFrame.ClipsDescendants = true
-MainFrame.Visible = true
 MainFrame.Parent = ScreenGui
+addCorner(MainFrame, 12)
+addStroke(MainFrame, Theme.Outline, 1)
 
-local mainAspect = Instance.new("UIAspectRatioConstraint")
-mainAspect.AspectRatio = 1.5  -- 3 : 2
-mainAspect.Parent = MainFrame
+local Aspect = Instance.new("UIAspectRatioConstraint")
+Aspect.AspectRatio = 2.0 -- EXACTLY 4:2
+Aspect.Parent = MainFrame
 
-addCorner(MainFrame, 20)
-
-local mainStroke, mainStrokeGrad = addGradStroke(MainFrame, C.Cyan, C.Magenta, 2.5)
-
--- ================================================================
---  SECTION 9 : BACKGROUND IMAGE (30% Transparent)
--- ================================================================
+-- USER PHOTO: 0% TRANSPARENT
 local BgImage = Instance.new("ImageLabel")
-BgImage.Name = "BgImage"
 BgImage.Size = UDim2.new(1, 0, 1, 0)
-BgImage.Position = UDim2.new(0, 0, 0, 0)
 BgImage.BackgroundTransparency = 1
-BgImage.ImageTransparency = 0.3
+BgImage.ImageTransparency = 0 
 BgImage.ScaleType = Enum.ScaleType.Crop
+BgImage.Image = "rbxassetid://721891673"
 BgImage.ZIndex = 1
 BgImage.Parent = MainFrame
+-- Fallback just in case
+spawn(function() wait(2); if not BgImage.IsLoaded then BgImage.Image = "rbxthumb://type=Asset&id=721891673&w=768&h=432" end end)
 
--- Try multiple image formats for maximum compatibility
-BgImage.Image = "rbxassetid://721891673"
--- If the above doesn't load, try thumbnail API format:
-spawn(function()
-    wait(3)
-    if BgImage and BgImage.Parent and not BgImage.IsLoaded then
-        pcall(function()
-            BgImage.Image = "rbxthumb://type=Asset&id=721891673&w=420&h=420"
-        end)
-    end
-end)
-
--- Dark overlay on top of image to blend with glass theme
-local BgOverlay = Instance.new("Frame")
-BgOverlay.Name = "BgOverlay"
-BgOverlay.Size = UDim2.new(1, 0, 1, 0)
-BgOverlay.BackgroundColor3 = C.BgDeep
-BgOverlay.BackgroundTransparency = 0.4
-BgOverlay.ZIndex = 2
-BgOverlay.Parent = MainFrame
+-- Professional Dark Overlay (so UI is readable)
+local BgTint = Instance.new("Frame")
+BgTint.Size = UDim2.new(1, 0, 1, 0)
+BgTint.BackgroundColor3 = Theme.Black
+BgTint.BackgroundTransparency = 0.55
+BgTint.ZIndex = 2
+BgTint.Parent = MainFrame
 
 -- ================================================================
---  SECTION 10 : TOP DRAG BAR
+--  SEC 6: TOP BAR (MINIMALIST)
 -- ================================================================
 local TopBar = Instance.new("Frame")
-TopBar.Name = "TopBar"
-TopBar.Size = UDim2.new(1, 0, 0, 50)
-TopBar.Position = UDim2.new(0, 0, 0, 0)
-TopBar.BackgroundColor3 = C.BgPanel
-TopBar.BackgroundTransparency = 0.4
+TopBar.Size = UDim2.new(1, 0, 0.08, 0)
+TopBar.BackgroundTransparency = 1
 TopBar.ZIndex = 10
 TopBar.Parent = MainFrame
 
--- Title Text
-local TitleLabel = Instance.new("TextLabel")
-TitleLabel.Name = "Title"
-TitleLabel.Size = UDim2.new(0.6, 0, 1, 0)
-TitleLabel.Position = UDim2.new(0.03, 0, 0, 0)
-TitleLabel.BackgroundTransparency = 1
-TitleLabel.Text = "✦  S T U D I O   V O I D"
-TitleLabel.TextColor3 = C.White
-TitleLabel.Font = Enum.Font.GothamBlack
-TitleLabel.TextSize = 18
-TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
-TitleLabel.ZIndex = 11
-TitleLabel.Parent = TopBar
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 1, 0)
+Title.BackgroundTransparency = 1
+Title.Text = "S T U D I O   P R O"
+Title.TextColor3 = Theme.White
+Title.Font = Enum.Font.GothamMedium
+Title.TextSize = 12
+Title.ZIndex = 10
+Title.Parent = TopBar
 
--- Subtitle / Version
-local SubTitle = Instance.new("TextLabel")
-SubTitle.Size = UDim2.new(0.3, 0, 0.4, 0)
-SubTitle.Position = UDim2.new(0.03, 0, 0.55, 0)
-SubTitle.BackgroundTransparency = 1
-SubTitle.Text = "Premium Boombox Player"
-SubTitle.TextColor3 = C.TextSub
-SubTitle.Font = Enum.Font.Gotham
-SubTitle.TextSize = 10
-SubTitle.TextXAlignment = Enum.TextXAlignment.Left
-SubTitle.ZIndex = 11
-SubTitle.Parent = TopBar
-
--- Minimize Button
 local MinimizeBtn = Instance.new("TextButton")
-MinimizeBtn.Name = "MinimizeBtn"
-MinimizeBtn.Size = UDim2.new(0, 45, 0, 45)
-MinimizeBtn.Position = UDim2.new(1, -50, 0, 2)
-MinimizeBtn.BackgroundColor3 = C.Red
-MinimizeBtn.BackgroundTransparency = 0.6
+MinimizeBtn.Size = UDim2.new(0, 40, 1, 0)
+MinimizeBtn.Position = UDim2.new(1, -40, 0, 0)
+MinimizeBtn.BackgroundTransparency = 1
 MinimizeBtn.Text = "—"
-MinimizeBtn.TextColor3 = C.White
-MinimizeBtn.TextSize = 22
-MinimizeBtn.Font = Enum.Font.GothamBlack
-MinimizeBtn.AutoButtonColor = false
-MinimizeBtn.ZIndex = 11
+MinimizeBtn.TextColor3 = Theme.Grey
+MinimizeBtn.TextSize = 14
+MinimizeBtn.Font = Enum.Font.Gotham
+MinimizeBtn.ZIndex = 10
 MinimizeBtn.Parent = TopBar
-addCorner(MinimizeBtn, 10)
-hoverColor(MinimizeBtn, C.Red, C.RedDark)
+MinimizeBtn.MouseEnter:Connect(function() tw(MinimizeBtn, {TextColor3 = Theme.White}) end)
+MinimizeBtn.MouseLeave:Connect(function() tw(MinimizeBtn, {TextColor3 = Theme.Grey}) end)
 
--- Thin separator line below TopBar
-local TopSep = Instance.new("Frame")
-TopSep.Size = UDim2.new(0.96, 0, 0, 1)
-TopSep.Position = UDim2.new(0.02, 0, 1, 0)
-TopSep.BackgroundColor3 = C.Cyan
-TopSep.BackgroundTransparency = 0.5
-TopSep.BorderSizePixel = 0
-TopSep.ZIndex = 11
-TopSep.Parent = TopBar
+-- Top Line
+local TopLine = Instance.new("Frame")
+TopLine.Size = UDim2.new(1, 0, 0, 1)
+TopLine.Position = UDim2.new(0, 0, 1, 0)
+TopLine.BackgroundColor3 = Theme.Outline
+TopLine.BorderSizePixel = 0
+TopLine.ZIndex = 10
+TopLine.Parent = TopBar
 
 -- ================================================================
---  SECTION 11 : LEFT PANEL (Vinyl + Inputs)
+--  SEC 7: SYMMETRICAL COLUMNS (28% WIDTH, 4% GAP)
 -- ================================================================
-local LeftPanel = Instance.new("Frame")
-LeftPanel.Name = "LeftPanel"
-LeftPanel.Size = UDim2.new(0.30, 0, 0.68, 0)
-LeftPanel.Position = UDim2.new(0.02, 0, 0.10, 0)
-LeftPanel.BackgroundTransparency = 1
-LeftPanel.ZIndex = 3
-LeftPanel.Parent = MainFrame
+local function createPanel(name, xPos)
+    local p = Instance.new("Frame")
+    p.Name = name
+    p.Size = UDim2.new(0.28, 0, 0.62, 0)
+    p.Position = UDim2.new(xPos, 0, 0.13, 0)
+    p.BackgroundColor3 = Theme.Panel
+    p.BackgroundTransparency = 0.4
+    p.ZIndex = 5
+    p.Parent = MainFrame
+    addCorner(p, 6)
+    addStroke(p, Theme.Outline, 1)
+    return p
+end
 
--- -- -- -- -- -- -- -- --
--- THE VINYL DISC
--- -- -- -- -- -- -- -- --
-local VinylHolder = Instance.new("Frame")
-VinylHolder.Name = "VinylHolder"
-VinylHolder.Size = UDim2.new(0.92, 0, 0.92, 0)
-VinylHolder.SizeConstraint = Enum.SizeConstraint.RelativeXX
-VinylHolder.Position = UDim2.new(0.04, 0, 0, 0)
-VinylHolder.BackgroundTransparency = 1
-VinylHolder.ZIndex = 3
-VinylHolder.Parent = LeftPanel
+local LeftCol   = createPanel("DisplayPanel", 0.04)
+local CenterCol = createPanel("CommandPanel", 0.36)
+local RightCol  = createPanel("LibraryPanel", 0.68)
+
+-- ================================================================
+--  SEC 8: LEFT COLUMN (DISPLAY)
+-- ================================================================
+-- Vinyl Graphic (Mathematically centered)
+local VinylContainer = Instance.new("Frame")
+VinylContainer.Size = UDim2.new(0.8, 0, 0.8, 0)
+VinylContainer.SizeConstraint = Enum.SizeConstraint.RelativeXX
+VinylContainer.Position = UDim2.new(0.1, 0, 0.05, 0)
+VinylContainer.BackgroundTransparency = 1
+VinylContainer.ZIndex = 6
+VinylContainer.Parent = LeftCol
 
 local Vinyl = Instance.new("Frame")
-Vinyl.Name = "Vinyl"
 Vinyl.Size = UDim2.new(1, 0, 1, 0)
-Vinyl.BackgroundColor3 = C.VinylDark
-Vinyl.ZIndex = 3
-Vinyl.Parent = VinylHolder
-addFullCircle(Vinyl)
-addStroke(Vinyl, C.DarkGrey, 4)
+Vinyl.BackgroundColor3 = Color3.fromRGB(12,12,14)
+Vinyl.ZIndex = 6
+Vinyl.Parent = VinylContainer
+addCircle(Vinyl)
+addStroke(Vinyl, Theme.Outline, 1)
 
--- Multiple concentric groove rings for realism
-local grooveScales = {0.90, 0.80, 0.70, 0.60, 0.50}
-for _, scale in ipairs(grooveScales) do
-    local ring = Instance.new("Frame")
-    ring.Name = "GrooveRing"
-    ring.Size = UDim2.new(scale, 0, scale, 0)
-    ring.Position = UDim2.new((1 - scale) / 2, 0, (1 - scale) / 2, 0)
-    ring.BackgroundTransparency = 1
-    ring.ZIndex = 4
-    ring.Parent = Vinyl
-    addFullCircle(ring)
-    addStroke(ring, C.VinylGroove, 1)
-end
+local Groove = Instance.new("Frame")
+Groove.Size = UDim2.new(0.7, 0, 0.7, 0)
+Groove.Position = UDim2.new(0.15, 0, 0.15, 0)
+Groove.BackgroundTransparency = 1
+Groove.ZIndex = 7
+Groove.Parent = Vinyl
+addCircle(Groove)
+addStroke(Groove, Color3.fromRGB(35,35,40), 1)
 
--- Vinyl Center Label (Gradient Disc)
 local VinylCenter = Instance.new("Frame")
-VinylCenter.Name = "VinylCenter"
-VinylCenter.Size = UDim2.new(0.30, 0, 0.30, 0)
+VinylCenter.Size = UDim2.new(0.3, 0, 0.3, 0)
 VinylCenter.Position = UDim2.new(0.35, 0, 0.35, 0)
-VinylCenter.BackgroundColor3 = C.Magenta
-VinylCenter.ZIndex = 5
+VinylCenter.BackgroundColor3 = Theme.Accent
+VinylCenter.ZIndex = 8
 VinylCenter.Parent = Vinyl
-addFullCircle(VinylCenter)
+addCircle(VinylCenter)
 
-local CenterGrad = Instance.new("UIGradient")
-CenterGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.Cyan),
-    ColorSequenceKeypoint.new(0.5, C.Magenta),
-    ColorSequenceKeypoint.new(1, C.Cyan)
-})
-CenterGrad.Rotation = 45
-CenterGrad.Parent = VinylCenter
-
--- Center Hole
 local CenterHole = Instance.new("Frame")
-CenterHole.Size = UDim2.new(0.25, 0, 0.25, 0)
-CenterHole.Position = UDim2.new(0.375, 0, 0.375, 0)
-CenterHole.BackgroundColor3 = C.VinylDark
-CenterHole.ZIndex = 6
+CenterHole.Size = UDim2.new(0.2, 0, 0.2, 0)
+CenterHole.Position = UDim2.new(0.4, 0, 0.4, 0)
+CenterHole.BackgroundColor3 = Theme.Black
+CenterHole.ZIndex = 9
 CenterHole.Parent = VinylCenter
-addFullCircle(CenterHole)
+addCircle(CenterHole)
 
--- -- -- -- -- -- -- -- --
--- AUDIO ID INPUT
--- -- -- -- -- -- -- -- --
+-- Now Playing Text
+local InfoContainer = Instance.new("Frame")
+InfoContainer.Size = UDim2.new(0.9, 0, 0.2, 0)
+InfoContainer.Position = UDim2.new(0.05, 0, 0.75, 0)
+InfoContainer.BackgroundTransparency = 1
+InfoContainer.ZIndex = 6
+InfoContainer.Parent = LeftCol
+
+local StatusText = Instance.new("TextLabel")
+StatusText.Size = UDim2.new(1, 0, 0.4, 0)
+StatusText.BackgroundTransparency = 1
+StatusText.Text = "N O W   P L A Y I N G"
+StatusText.TextColor3 = Theme.Accent
+StatusText.Font = Enum.Font.GothamMedium
+StatusText.TextSize = 9
+StatusText.ZIndex = 6
+StatusText.Parent = InfoContainer
+
+local TrackName = Instance.new("TextLabel")
+TrackName.Size = UDim2.new(1, 0, 0.6, 0)
+TrackName.Position = UDim2.new(0, 0, 0.4, 0)
+TrackName.BackgroundTransparency = 1
+TrackName.Text = "NO TRACK LOADED"
+TrackName.TextColor3 = Theme.White
+TrackName.Font = Enum.Font.Gotham
+TrackName.TextSize = 11
+TrackName.TextTruncate = Enum.TextTruncate.AtEnd
+TrackName.ZIndex = 6
+TrackName.Parent = InfoContainer
+
+-- ================================================================
+--  SEC 9: CENTER COLUMN (COMMAND)
+-- ================================================================
+-- Audio ID Input
 local InputID = Instance.new("TextBox")
-InputID.Name = "InputID"
-InputID.Size = UDim2.new(1, 0, 0.09, 0)
-InputID.Position = UDim2.new(0, 0, 0.62, 0)
-InputID.BackgroundColor3 = C.BgInput
-InputID.BackgroundTransparency = 0.2
-InputID.TextColor3 = C.White
-InputID.PlaceholderText = "  🔊  Paste Audio ID here..."
-InputID.PlaceholderColor3 = C.TextSub
-InputID.Text = ""
-InputID.Font = Enum.Font.GothamMedium
-InputID.TextSize = 14
-InputID.ClearTextOnFocus = false
-InputID.ZIndex = 4
-InputID.Parent = LeftPanel
-addCorner(InputID, 8)
-addStroke(InputID, C.DarkGrey, 1)
+InputID.Size = UDim2.new(0.9, 0, 0.12, 0)
+InputID.Position = UDim2.new(0.05, 0, 0.05, 0)
+InputID.BackgroundColor3 = Theme.PanelLight
+InputID.BackgroundTransparency = 0.5
+InputID.TextColor3 = Theme.White
+InputID.PlaceholderText = "AUDIO ID..."
+InputID.PlaceholderColor3 = Theme.Grey
+InputID.Font = Enum.Font.Gotham
+InputID.TextSize = 11
+InputID.ZIndex = 6
+InputID.Parent = CenterCol
+addCorner(InputID, 4)
+addStroke(InputID, Theme.Outline, 1)
 
--- -- -- -- -- -- -- -- --
--- SAVE TO PLAYLIST BUTTON
--- -- -- -- -- -- -- -- --
-local SaveTrackBtn = Instance.new("TextButton")
-SaveTrackBtn.Name = "SaveTrackBtn"
-SaveTrackBtn.Size = UDim2.new(1, 0, 0.09, 0)
-SaveTrackBtn.Position = UDim2.new(0, 0, 0.74, 0)
-SaveTrackBtn.BackgroundColor3 = C.Cyan
-SaveTrackBtn.Text = "➕  Save to Playlist"
-SaveTrackBtn.TextColor3 = C.BgDeep
-SaveTrackBtn.Font = Enum.Font.GothamBold
-SaveTrackBtn.TextSize = 14
-SaveTrackBtn.AutoButtonColor = false
-SaveTrackBtn.ZIndex = 4
-SaveTrackBtn.Parent = LeftPanel
-addCorner(SaveTrackBtn, 8)
-hoverColor(SaveTrackBtn, C.Cyan, C.CyanDark)
-hoverPop(SaveTrackBtn, 1.03)
-
--- -- -- -- -- -- -- -- --
--- NOW PLAYING INFO
--- -- -- -- -- -- -- -- --
-local NowPlayingFrame = Instance.new("Frame")
-NowPlayingFrame.Size = UDim2.new(1, 0, 0.13, 0)
-NowPlayingFrame.Position = UDim2.new(0, 0, 0.86, 0)
-NowPlayingFrame.BackgroundColor3 = C.BgPanel
-NowPlayingFrame.BackgroundTransparency = 0.3
-NowPlayingFrame.ZIndex = 4
-NowPlayingFrame.Parent = LeftPanel
-addCorner(NowPlayingFrame, 8)
-
-local NowPlayingIcon = Instance.new("TextLabel")
-NowPlayingIcon.Size = UDim2.new(0.15, 0, 1, 0)
-NowPlayingIcon.BackgroundTransparency = 1
-NowPlayingIcon.Text = "🎵"
-NowPlayingIcon.TextSize = 18
-NowPlayingIcon.ZIndex = 5
-NowPlayingIcon.Parent = NowPlayingFrame
-
-local NowPlayingText = Instance.new("TextLabel")
-NowPlayingText.Name = "NowPlayingText"
-NowPlayingText.Size = UDim2.new(0.83, 0, 1, 0)
-NowPlayingText.Position = UDim2.new(0.15, 0, 0, 0)
-NowPlayingText.BackgroundTransparency = 1
-NowPlayingText.Text = "No track loaded"
-NowPlayingText.TextColor3 = C.TextSub
-NowPlayingText.Font = Enum.Font.GothamMedium
-NowPlayingText.TextSize = 12
-NowPlayingText.TextXAlignment = Enum.TextXAlignment.Left
-NowPlayingText.TextTruncate = Enum.TextTruncate.AtEnd
-NowPlayingText.ZIndex = 5
-NowPlayingText.Parent = NowPlayingFrame
-
--- ================================================================
---  SECTION 12 : CENTER PANEL (Controls, Progress, Sliders)
--- ================================================================
-local CenterPanel = Instance.new("Frame")
-CenterPanel.Name = "CenterPanel"
-CenterPanel.Size = UDim2.new(0.33, 0, 0.68, 0)
-CenterPanel.Position = UDim2.new(0.34, 0, 0.10, 0)
-CenterPanel.BackgroundTransparency = 1
-CenterPanel.ZIndex = 3
-CenterPanel.Parent = MainFrame
-
--- -- -- -- -- -- -- -- --
--- STATUS LABEL
--- -- -- -- -- -- -- -- --
-local StatusLabel = Instance.new("TextLabel")
-StatusLabel.Name = "StatusLabel"
-StatusLabel.Size = UDim2.new(1, 0, 0.08, 0)
-StatusLabel.Position = UDim2.new(0, 0, 0, 0)
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.Text = "⏸  R E A D Y"
-StatusLabel.TextColor3 = C.Cyan
-StatusLabel.Font = Enum.Font.GothamBlack
-StatusLabel.TextSize = 18
-StatusLabel.ZIndex = 4
-StatusLabel.Parent = CenterPanel
-
--- -- -- -- -- -- -- -- --
--- PLAYBACK BUTTONS (▶  ⏸  ⏹)
--- -- -- -- -- -- -- -- --
+-- Playback Buttons
 local BtnContainer = Instance.new("Frame")
-BtnContainer.Size = UDim2.new(1, 0, 0.18, 0)
-BtnContainer.Position = UDim2.new(0, 0, 0.10, 0)
+BtnContainer.Size = UDim2.new(0.9, 0, 0.15, 0)
+BtnContainer.Position = UDim2.new(0.05, 0, 0.22, 0)
 BtnContainer.BackgroundTransparency = 1
-BtnContainer.ZIndex = 3
-BtnContainer.Parent = CenterPanel
+BtnContainer.ZIndex = 6
+BtnContainer.Parent = CenterCol
 
-local function makeCtrlBtn(icon, xPos, color)
-    local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0.28, 0, 0.85, 0)
-    btn.Position = UDim2.new(xPos, 0, 0.075, 0)
-    btn.BackgroundColor3 = C.BgPanel
-    btn.BackgroundTransparency = 0.3
-    btn.Text = icon
-    btn.TextColor3 = color
-    btn.TextSize = 36
-    btn.Font = Enum.Font.GothamBlack
-    btn.AutoButtonColor = false
-    btn.ZIndex = 4
-    btn.Parent = BtnContainer
-    addCorner(btn, 14)
-    addStroke(btn, color, 1.5)
-    hoverPop(btn, 1.08)
-    hoverColor(btn, C.BgPanel, C.BgInput)
-    return btn
+local function makeBtn(icon, x, w)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(w, 0, 1, 0)
+    b.Position = UDim2.new(x, 0, 0, 0)
+    b.BackgroundColor3 = Theme.PanelLight
+    b.BackgroundTransparency = 0.5
+    b.Text = icon
+    b.TextColor3 = Theme.White
+    b.TextSize = 12
+    b.Font = Enum.Font.Gotham
+    b.AutoButtonColor = false
+    b.ZIndex = 6
+    b.Parent = BtnContainer
+    addCorner(b, 4)
+    addStroke(b, Theme.Outline, 1)
+    b.MouseEnter:Connect(function() tw(b, {BackgroundColor3 = Theme.Outline}) end)
+    b.MouseLeave:Connect(function() tw(b, {BackgroundColor3 = Theme.PanelLight}) end)
+    return b
 end
 
-local PlayBtn  = makeCtrlBtn("▶", 0.03, C.Cyan)
-local PauseBtn = makeCtrlBtn("⏸", 0.36, C.Yellow)
-local StopBtn  = makeCtrlBtn("⏹", 0.69, C.Red)
+local PlayBtn  = makeBtn("▶", 0.00, 0.31)
+local PauseBtn = makeBtn("⏸", 0.345, 0.31)
+local StopBtn  = makeBtn("■", 0.69, 0.31)
 
--- -- -- -- -- -- -- -- --
--- PROGRESS BAR
--- -- -- -- -- -- -- -- --
-local ProgSection = Instance.new("Frame")
-ProgSection.Size = UDim2.new(1, 0, 0.12, 0)
-ProgSection.Position = UDim2.new(0, 0, 0.32, 0)
-ProgSection.BackgroundTransparency = 1
-ProgSection.ZIndex = 3
-ProgSection.Parent = CenterPanel
-
-local ProgTitle = Instance.new("TextLabel")
-ProgTitle.Size = UDim2.new(0.5, 0, 0.35, 0)
-ProgTitle.BackgroundTransparency = 1
-ProgTitle.Text = "Track Progress"
-ProgTitle.TextColor3 = C.TextSub
-ProgTitle.Font = Enum.Font.GothamBold
-ProgTitle.TextSize = 11
-ProgTitle.TextXAlignment = Enum.TextXAlignment.Left
-ProgTitle.ZIndex = 4
-ProgTitle.Parent = ProgSection
+-- Progress Bar
+local ProgContainer = Instance.new("Frame")
+ProgContainer.Size = UDim2.new(0.9, 0, 0.12, 0)
+ProgContainer.Position = UDim2.new(0.05, 0, 0.42, 0)
+ProgContainer.BackgroundTransparency = 1
+ProgContainer.ZIndex = 6
+ProgContainer.Parent = CenterCol
 
 local TimeLabel = Instance.new("TextLabel")
-TimeLabel.Name = "TimeLabel"
-TimeLabel.Size = UDim2.new(0.5, 0, 0.35, 0)
-TimeLabel.Position = UDim2.new(0.5, 0, 0, 0)
+TimeLabel.Size = UDim2.new(1, 0, 0.5, 0)
 TimeLabel.BackgroundTransparency = 1
-TimeLabel.Text = "0:00 / 0:00"
-TimeLabel.TextColor3 = C.TextSub
-TimeLabel.Font = Enum.Font.GothamMedium
-TimeLabel.TextSize = 11
-TimeLabel.TextXAlignment = Enum.TextXAlignment.Right
-TimeLabel.ZIndex = 4
-TimeLabel.Parent = ProgSection
+TimeLabel.Text = "0:00  |  0:00"
+TimeLabel.TextColor3 = Theme.Grey
+TimeLabel.Font = Enum.Font.Gotham
+TimeLabel.TextSize = 9
+TimeLabel.ZIndex = 6
+TimeLabel.Parent = ProgContainer
 
-local ProgBg = Instance.new("Frame")
-ProgBg.Size = UDim2.new(1, 0, 0.3, 0)
-ProgBg.Position = UDim2.new(0, 0, 0.5, 0)
-ProgBg.BackgroundColor3 = C.BgInput
-ProgBg.ZIndex = 4
-ProgBg.Parent = ProgSection
-addFullCircle(ProgBg)
+local ProgTrack = Instance.new("Frame")
+ProgTrack.Size = UDim2.new(1, 0, 0.15, 0)
+ProgTrack.Position = UDim2.new(0, 0, 0.7, 0)
+ProgTrack.BackgroundColor3 = Theme.Black
+ProgTrack.BorderSizePixel = 0
+ProgTrack.ZIndex = 6
+ProgTrack.Parent = ProgContainer
 
 local ProgFill = Instance.new("Frame")
-ProgFill.Name = "ProgFill"
 ProgFill.Size = UDim2.new(0, 0, 1, 0)
-ProgFill.BackgroundColor3 = C.Magenta
-ProgFill.ZIndex = 5
-ProgFill.Parent = ProgBg
-addFullCircle(ProgFill)
+ProgFill.BackgroundColor3 = Theme.Accent
+ProgFill.BorderSizePixel = 0
+ProgFill.ZIndex = 7
+ProgFill.Parent = ProgTrack
 
--- ProgFill glow gradient
-local ProgGrad = Instance.new("UIGradient")
-ProgGrad.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, C.Cyan),
-    ColorSequenceKeypoint.new(1, C.Magenta)
-})
-ProgGrad.Parent = ProgFill
+-- Sliders (Vol & Speed)
+local function makeSlider(lblText, y)
+    local c = Instance.new("Frame")
+    c.Size = UDim2.new(0.9, 0, 0.1, 0)
+    c.Position = UDim2.new(0.05, 0, y, 0)
+    c.BackgroundTransparency = 1
+    c.ZIndex = 6
+    c.Parent = CenterCol
 
--- -- -- -- -- -- -- -- --
--- VOLUME SLIDER
--- -- -- -- -- -- -- -- --
-local function makeSlider(title, posY, defaultPct, barColor)
-    local container = Instance.new("Frame")
-    container.Size = UDim2.new(1, 0, 0.13, 0)
-    container.Position = UDim2.new(0, 0, posY, 0)
-    container.BackgroundTransparency = 1
-    container.ZIndex = 3
-    container.Parent = CenterPanel
+    local l = Instance.new("TextLabel")
+    l.Size = UDim2.new(0.3, 0, 1, 0)
+    l.BackgroundTransparency = 1
+    l.Text = lblText
+    l.TextColor3 = Theme.Grey
+    l.Font = Enum.Font.Gotham
+    l.TextSize = 9
+    l.TextXAlignment = Enum.TextXAlignment.Left
+    l.ZIndex = 6
+    l.Parent = c
 
-    local lbl = Instance.new("TextLabel")
-    lbl.Size = UDim2.new(0.35, 0, 1, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Text = title
-    lbl.TextColor3 = C.White
-    lbl.Font = Enum.Font.GothamBold
-    lbl.TextSize = 13
-    lbl.TextXAlignment = Enum.TextXAlignment.Left
-    lbl.ZIndex = 4
-    lbl.Parent = container
+    local bg = Instance.new("TextButton")
+    bg.Size = UDim2.new(0.7, 0, 0.2, 0)
+    bg.Position = UDim2.new(0.3, 0, 0.4, 0)
+    bg.BackgroundColor3 = Theme.Black
+    bg.Text = ""
+    bg.AutoButtonColor = false
+    bg.BorderSizePixel = 0
+    bg.ZIndex = 6
+    bg.Parent = c
 
-    local sliderBg = Instance.new("TextButton")
-    sliderBg.Size = UDim2.new(0.62, 0, 0.35, 0)
-    sliderBg.Position = UDim2.new(0.36, 0, 0.325, 0)
-    sliderBg.BackgroundColor3 = C.BgInput
-    sliderBg.Text = ""
-    sliderBg.AutoButtonColor = false
-    sliderBg.ZIndex = 4
-    sliderBg.Parent = container
-    addFullCircle(sliderBg)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.new(0.5, 0, 1, 0)
+    fill.BackgroundColor3 = Theme.White
+    fill.BorderSizePixel = 0
+    fill.ZIndex = 7
+    fill.Parent = bg
 
-    local sliderFill = Instance.new("Frame")
-    sliderFill.Size = UDim2.new(defaultPct, 0, 1, 0)
-    sliderFill.BackgroundColor3 = barColor
-    sliderFill.ZIndex = 5
-    sliderFill.Parent = sliderBg
-    addFullCircle(sliderFill)
-
-    -- Knob
     local knob = Instance.new("Frame")
-    knob.Size = UDim2.new(0, 14, 0, 14)
-    knob.Position = UDim2.new(1, -7, 0.5, -7)
-    knob.BackgroundColor3 = C.White
-    knob.ZIndex = 6
-    knob.Parent = sliderFill
-    addFullCircle(knob)
+    knob.Size = UDim2.new(0, 8, 0, 8)
+    knob.Position = UDim2.new(1, -4, 0.5, -4)
+    knob.BackgroundColor3 = Theme.White
+    knob.ZIndex = 8
+    knob.Parent = fill
+    addCircle(knob)
 
-    -- Hover expand effect on slider track
-    sliderBg.MouseEnter:Connect(function()
-        tw(sliderBg, {Size = UDim2.new(0.62, 0, 0.50, 0), Position = UDim2.new(0.36, 0, 0.25, 0)}, 0.15)
-    end)
-    sliderBg.MouseLeave:Connect(function()
-        tw(sliderBg, {Size = UDim2.new(0.62, 0, 0.35, 0), Position = UDim2.new(0.36, 0, 0.325, 0)}, 0.15)
-    end)
-
-    return sliderBg, sliderFill, lbl, knob
+    return bg, fill, l
 end
 
-local VolBg, VolFill, VolLbl, VolKnob = makeSlider("🔊 Vol: 100%", 0.50, 0.5, C.Cyan)
-local SpdBg, SpdFill, SpdLbl, SpdKnob = makeSlider("⚡ Spd: 1.00x", 0.68, 0.33, C.Magenta)
-
--- -- -- -- -- -- -- -- --
--- LOUDNESS METER (small visual)
--- -- -- -- -- -- -- -- --
-local LoudnessContainer = Instance.new("Frame")
-LoudnessContainer.Size = UDim2.new(1, 0, 0.08, 0)
-LoudnessContainer.Position = UDim2.new(0, 0, 0.86, 0)
-LoudnessContainer.BackgroundTransparency = 1
-LoudnessContainer.ZIndex = 3
-LoudnessContainer.Parent = CenterPanel
-
-local LoudnessLabel = Instance.new("TextLabel")
-LoudnessLabel.Size = UDim2.new(0.35, 0, 1, 0)
-LoudnessLabel.BackgroundTransparency = 1
-LoudnessLabel.Text = "Bass Level"
-LoudnessLabel.TextColor3 = C.TextSub
-LoudnessLabel.Font = Enum.Font.GothamBold
-LoudnessLabel.TextSize = 11
-LoudnessLabel.TextXAlignment = Enum.TextXAlignment.Left
-LoudnessLabel.ZIndex = 4
-LoudnessLabel.Parent = LoudnessContainer
-
-local LoudnessBg = Instance.new("Frame")
-LoudnessBg.Size = UDim2.new(0.62, 0, 0.35, 0)
-LoudnessBg.Position = UDim2.new(0.36, 0, 0.325, 0)
-LoudnessBg.BackgroundColor3 = C.BgInput
-LoudnessBg.ZIndex = 4
-LoudnessBg.Parent = LoudnessContainer
-addFullCircle(LoudnessBg)
-
-local LoudnessFill = Instance.new("Frame")
-LoudnessFill.Size = UDim2.new(0, 0, 1, 0)
-LoudnessFill.BackgroundColor3 = C.Green
-LoudnessFill.ZIndex = 5
-LoudnessFill.Parent = LoudnessBg
-addFullCircle(LoudnessFill)
+local VolBg, VolFill, VolLbl = makeSlider("VOL", 0.65)
+local SpdBg, SpdFill, SpdLbl = makeSlider("SPD", 0.82)
+VolFill.Size = UDim2.new(0.5, 0, 1, 0)
+SpdFill.Size = UDim2.new(0.33, 0, 1, 0)
 
 -- ================================================================
---  SECTION 13 : RIGHT PANEL (Library / Playlist)
+--  SEC 10: RIGHT COLUMN (LIBRARY)
 -- ================================================================
-local RightPanel = Instance.new("Frame")
-RightPanel.Name = "RightPanel"
-RightPanel.Size = UDim2.new(0.28, 0, 0.68, 0)
-RightPanel.Position = UDim2.new(0.70, 0, 0.10, 0)
-RightPanel.BackgroundColor3 = C.BgPanel
-RightPanel.BackgroundTransparency = 0.35
-RightPanel.ZIndex = 3
-RightPanel.Parent = MainFrame
-addCorner(RightPanel, 14)
-addStroke(RightPanel, C.DarkGrey, 1)
+local LibTop = Instance.new("Frame")
+LibTop.Size = UDim2.new(0.9, 0, 0.12, 0)
+LibTop.Position = UDim2.new(0.05, 0, 0.05, 0)
+LibTop.BackgroundTransparency = 1
+LibTop.ZIndex = 6
+LibTop.Parent = RightCol
 
--- Library Header
-local LibHeader = Instance.new("TextLabel")
-LibHeader.Size = UDim2.new(0.85, 0, 0.08, 0)
-LibHeader.Position = UDim2.new(0.075, 0, 0.02, 0)
-LibHeader.BackgroundTransparency = 1
-LibHeader.Text = "📚  Library"
-LibHeader.TextColor3 = C.White
-LibHeader.Font = Enum.Font.GothamBlack
-LibHeader.TextSize = 16
-LibHeader.TextXAlignment = Enum.TextXAlignment.Left
-LibHeader.ZIndex = 4
-LibHeader.Parent = RightPanel
+local LibTitle = Instance.new("TextLabel")
+LibTitle.Size = UDim2.new(0.5, 0, 1, 0)
+LibTitle.BackgroundTransparency = 1
+LibTitle.Text = "P L A Y L I S T"
+LibTitle.TextColor3 = Theme.White
+LibTitle.Font = Enum.Font.GothamMedium
+LibTitle.TextSize = 10
+LibTitle.TextXAlignment = Enum.TextXAlignment.Left
+LibTitle.ZIndex = 6
+LibTitle.Parent = LibTop
 
--- Separator under header
+local SaveBtn = Instance.new("TextButton")
+SaveBtn.Size = UDim2.new(0.4, 0, 1, 0)
+SaveBtn.Position = UDim2.new(0.6, 0, 0, 0)
+SaveBtn.BackgroundColor3 = Theme.PanelLight
+SaveBtn.BackgroundTransparency = 0.5
+SaveBtn.Text = "+ ADD"
+SaveBtn.TextColor3 = Theme.Accent
+SaveBtn.Font = Enum.Font.Gotham
+SaveBtn.TextSize = 9
+SaveBtn.AutoButtonColor = false
+SaveBtn.ZIndex = 6
+SaveBtn.Parent = LibTop
+addCorner(SaveBtn, 4)
+addStroke(SaveBtn, Theme.Outline, 1)
+
 local LibSep = Instance.new("Frame")
-LibSep.Size = UDim2.new(0.85, 0, 0, 1)
-LibSep.Position = UDim2.new(0.075, 0, 0.11, 0)
-LibSep.BackgroundColor3 = C.DarkGrey
+LibSep.Size = UDim2.new(0.9, 0, 0, 1)
+LibSep.Position = UDim2.new(0.05, 0, 0.2, 0)
+LibSep.BackgroundColor3 = Theme.Outline
 LibSep.BorderSizePixel = 0
-LibSep.ZIndex = 4
-LibSep.Parent = RightPanel
+LibSep.ZIndex = 6
+LibSep.Parent = RightCol
 
--- Song count label
-local SongCountLabel = Instance.new("TextLabel")
-SongCountLabel.Name = "SongCountLabel"
-SongCountLabel.Size = UDim2.new(0.85, 0, 0.05, 0)
-SongCountLabel.Position = UDim2.new(0.075, 0, 0.12, 0)
-SongCountLabel.BackgroundTransparency = 1
-SongCountLabel.Text = "0 tracks saved"
-SongCountLabel.TextColor3 = C.TextSub
-SongCountLabel.Font = Enum.Font.Gotham
-SongCountLabel.TextSize = 10
-SongCountLabel.TextXAlignment = Enum.TextXAlignment.Left
-SongCountLabel.ZIndex = 4
-SongCountLabel.Parent = RightPanel
-
--- Scrolling Song List
 local ScrollList = Instance.new("ScrollingFrame")
-ScrollList.Name = "ScrollList"
-ScrollList.Size = UDim2.new(0.85, 0, 0.78, 0)
-ScrollList.Position = UDim2.new(0.075, 0, 0.19, 0)
+ScrollList.Size = UDim2.new(0.9, 0, 0.72, 0)
+ScrollList.Position = UDim2.new(0.05, 0, 0.25, 0)
 ScrollList.BackgroundTransparency = 1
-ScrollList.ScrollBarThickness = 3
-ScrollList.ScrollBarImageColor3 = C.Cyan
-ScrollList.CanvasSize = UDim2.new(0, 0, 0, 0)
-ScrollList.ZIndex = 4
-ScrollList.Parent = RightPanel
+ScrollList.ScrollBarThickness = 2
+ScrollList.ScrollBarImageColor3 = Theme.Grey
+ScrollList.ZIndex = 6
+ScrollList.Parent = RightCol
 
 local ListLayout = Instance.new("UIListLayout")
-ListLayout.Padding = UDim.new(0, 6)
-ListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+ListLayout.Padding = UDim.new(0, 4)
 ListLayout.Parent = ScrollList
 
 -- ================================================================
---  SECTION 14 : BOTTOM AUDIO VISUALIZER (60 Bars)
+--  SEC 11: BOTTOM VISUALIZER (PERFECT SYMMETRY)
 -- ================================================================
-local VisContainer = Instance.new("Frame")
-VisContainer.Name = "Visualizer"
-VisContainer.Size = UDim2.new(0.96, 0, 0.17, 0)
-VisContainer.Position = UDim2.new(0.02, 0, 0.81, 0)
-VisContainer.BackgroundTransparency = 1
-VisContainer.ZIndex = 3
-VisContainer.Parent = MainFrame
+local VisBox = Instance.new("Frame")
+VisBox.Size = UDim2.new(0.92, 0, 0.15, 0)
+VisBox.Position = UDim2.new(0.04, 0, 0.80, 0)
+VisBox.BackgroundTransparency = 1
+VisBox.ZIndex = 5
+VisBox.Parent = MainFrame
 
 local bars = {}
 local TOTAL_BARS = 60
-
 for i = 1, TOTAL_BARS do
-    local bar = Instance.new("Frame")
-    bar.Name = "Bar" .. i
-    bar.Size = UDim2.new(1 / TOTAL_BARS, -2, 0.05, 0)
-    bar.Position = UDim2.new((i - 1) / TOTAL_BARS, 1, 1, 0)
-    bar.AnchorPoint = Vector2.new(0, 1)
-    bar.BackgroundColor3 = C.Cyan
-    bar.ZIndex = 4
-    bar.Parent = VisContainer
-    addCorner(bar, 3)
-    table.insert(bars, bar)
+    local b = Instance.new("Frame")
+    b.Size = UDim2.new(1/TOTAL_BARS, -2, 0.05, 0)
+    b.Position = UDim2.new((i-1)/TOTAL_BARS, 1, 1, 0)
+    b.AnchorPoint = Vector2.new(0, 1)
+    b.BackgroundColor3 = Theme.Accent
+    b.BorderSizePixel = 0
+    b.ZIndex = 5
+    b.Parent = VisBox
+    table.insert(bars, b)
 end
 
 -- ================================================================
---  SECTION 15 : SAVE OVERLAY POPUP (Modal)
+--  SEC 12: SAVE MODAL (Centered, Symmetrical)
 -- ================================================================
-local SaveOverlay = Instance.new("TextButton") -- TextButton so clicks don't pass through
-SaveOverlay.Name = "SaveOverlay"
-SaveOverlay.Size = UDim2.new(1, 0, 1, 0)
-SaveOverlay.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-SaveOverlay.BackgroundTransparency = 0.4
-SaveOverlay.Text = ""
-SaveOverlay.AutoButtonColor = false
-SaveOverlay.Visible = false
-SaveOverlay.ZIndex = 30
-SaveOverlay.Parent = MainFrame
+local ModalBg = Instance.new("TextButton")
+ModalBg.Size = UDim2.new(1, 0, 1, 0)
+ModalBg.BackgroundColor3 = Theme.Black
+ModalBg.BackgroundTransparency = 0.5
+ModalBg.Text = ""
+ModalBg.Visible = false
+ModalBg.ZIndex = 20
+ModalBg.Parent = MainFrame
 
-local SaveCard = Instance.new("Frame")
-SaveCard.Name = "SaveCard"
-SaveCard.Size = UDim2.new(0.42, 0, 0.50, 0)
-SaveCard.Position = UDim2.new(0.29, 0, 0.25, 0)
-SaveCard.BackgroundColor3 = C.BgPanel
-SaveCard.ZIndex = 31
-SaveCard.Parent = SaveOverlay
-addCorner(SaveCard, 20)
-addGradStroke(SaveCard, C.Cyan, C.Magenta, 2)
+local ModalBox = Instance.new("Frame")
+ModalBox.Size = UDim2.new(0.35, 0, 0.45, 0)
+ModalBox.Position = UDim2.new(0.325, 0, 0.275, 0)
+ModalBox.BackgroundColor3 = Theme.Panel
+ModalBox.ZIndex = 21
+ModalBox.Parent = ModalBg
+addCorner(ModalBox, 6)
+addStroke(ModalBox, Theme.Accent, 1)
 
--- Save Card Title
-local SaveCardTitle = Instance.new("TextLabel")
-SaveCardTitle.Size = UDim2.new(1, 0, 0.16, 0)
-SaveCardTitle.Position = UDim2.new(0, 0, 0.02, 0)
-SaveCardTitle.BackgroundTransparency = 1
-SaveCardTitle.Text = "💾  Add to Library"
-SaveCardTitle.TextColor3 = C.White
-SaveCardTitle.Font = Enum.Font.GothamBlack
-SaveCardTitle.TextSize = 18
-SaveCardTitle.ZIndex = 32
-SaveCardTitle.Parent = SaveCard
+local MTitle = Instance.new("TextLabel")
+MTitle.Size = UDim2.new(1, 0, 0.2, 0)
+MTitle.BackgroundTransparency = 1
+MTitle.Text = "S A V E   T R A C K"
+MTitle.TextColor3 = Theme.White
+MTitle.Font = Enum.Font.GothamMedium
+MTitle.TextSize = 11
+MTitle.ZIndex = 22
+MTitle.Parent = ModalBox
 
--- Save Card Separator
-local SaveSep = Instance.new("Frame")
-SaveSep.Size = UDim2.new(0.8, 0, 0, 1)
-SaveSep.Position = UDim2.new(0.1, 0, 0.19, 0)
-SaveSep.BackgroundColor3 = C.DarkGrey
-SaveSep.BorderSizePixel = 0
-SaveSep.ZIndex = 32
-SaveSep.Parent = SaveCard
+local function makeModalInput(ph, y)
+    local t = Instance.new("TextBox")
+    t.Size = UDim2.new(0.8, 0, 0.18, 0)
+    t.Position = UDim2.new(0.1, 0, y, 0)
+    t.BackgroundColor3 = Theme.Black
+    t.TextColor3 = Theme.White
+    t.PlaceholderText = ph
+    t.Font = Enum.Font.Gotham
+    t.TextSize = 11
+    t.Text = ""
+    t.ZIndex = 22
+    t.Parent = ModalBox
+    addCorner(t, 4)
+    addStroke(t, Theme.Outline, 1)
+    return t
+end
+local SaveNameIn = makeModalInput("TRACK NAME", 0.25)
+local SaveIDIn   = makeModalInput("AUDIO ID", 0.48)
 
--- Track Name Input
-local NameInputLabel = Instance.new("TextLabel")
-NameInputLabel.Size = UDim2.new(0.8, 0, 0.08, 0)
-NameInputLabel.Position = UDim2.new(0.1, 0, 0.22, 0)
-NameInputLabel.BackgroundTransparency = 1
-NameInputLabel.Text = "Track Name"
-NameInputLabel.TextColor3 = C.TextSub
-NameInputLabel.Font = Enum.Font.GothamBold
-NameInputLabel.TextSize = 11
-NameInputLabel.TextXAlignment = Enum.TextXAlignment.Left
-NameInputLabel.ZIndex = 32
-NameInputLabel.Parent = SaveCard
-
-local SaveNameInput = Instance.new("TextBox")
-SaveNameInput.Size = UDim2.new(0.8, 0, 0.14, 0)
-SaveNameInput.Position = UDim2.new(0.1, 0, 0.30, 0)
-SaveNameInput.PlaceholderText = "  Enter song name..."
-SaveNameInput.PlaceholderColor3 = C.TextSub
-SaveNameInput.Text = ""
-SaveNameInput.BackgroundColor3 = C.BgDark
-SaveNameInput.TextColor3 = C.White
-SaveNameInput.Font = Enum.Font.GothamMedium
-SaveNameInput.TextSize = 14
-SaveNameInput.ClearTextOnFocus = false
-SaveNameInput.ZIndex = 32
-SaveNameInput.Parent = SaveCard
-addCorner(SaveNameInput, 8)
-addStroke(SaveNameInput, C.DarkGrey, 1)
-
--- Track ID Input
-local IDInputLabel = Instance.new("TextLabel")
-IDInputLabel.Size = UDim2.new(0.8, 0, 0.08, 0)
-IDInputLabel.Position = UDim2.new(0.1, 0, 0.47, 0)
-IDInputLabel.BackgroundTransparency = 1
-IDInputLabel.Text = "Audio ID"
-IDInputLabel.TextColor3 = C.TextSub
-IDInputLabel.Font = Enum.Font.GothamBold
-IDInputLabel.TextSize = 11
-IDInputLabel.TextXAlignment = Enum.TextXAlignment.Left
-IDInputLabel.ZIndex = 32
-IDInputLabel.Parent = SaveCard
-
-local SaveIDInput = Instance.new("TextBox")
-SaveIDInput.Size = UDim2.new(0.8, 0, 0.14, 0)
-SaveIDInput.Position = UDim2.new(0.1, 0, 0.55, 0)
-SaveIDInput.PlaceholderText = "  Enter audio ID..."
-SaveIDInput.PlaceholderColor3 = C.TextSub
-SaveIDInput.Text = ""
-SaveIDInput.BackgroundColor3 = C.BgDark
-SaveIDInput.TextColor3 = C.White
-SaveIDInput.Font = Enum.Font.GothamMedium
-SaveIDInput.TextSize = 14
-SaveIDInput.ClearTextOnFocus = false
-SaveIDInput.ZIndex = 32
-SaveIDInput.Parent = SaveCard
-addCorner(SaveIDInput, 8)
-addStroke(SaveIDInput, C.DarkGrey, 1)
-
--- Confirm Save Button
-local ConfirmSaveBtn = Instance.new("TextButton")
-ConfirmSaveBtn.Size = UDim2.new(0.37, 0, 0.14, 0)
-ConfirmSaveBtn.Position = UDim2.new(0.1, 0, 0.78, 0)
-ConfirmSaveBtn.Text = "✔  Save"
-ConfirmSaveBtn.Font = Enum.Font.GothamBold
-ConfirmSaveBtn.TextColor3 = C.BgDeep
-ConfirmSaveBtn.TextSize = 14
-ConfirmSaveBtn.BackgroundColor3 = C.Green
-ConfirmSaveBtn.AutoButtonColor = false
-ConfirmSaveBtn.ZIndex = 32
-ConfirmSaveBtn.Parent = SaveCard
-addCorner(ConfirmSaveBtn, 8)
-hoverColor(ConfirmSaveBtn, C.Green, C.GreenDark)
-
--- Cancel Save Button
-local CancelSaveBtn = Instance.new("TextButton")
-CancelSaveBtn.Size = UDim2.new(0.37, 0, 0.14, 0)
-CancelSaveBtn.Position = UDim2.new(0.53, 0, 0.78, 0)
-CancelSaveBtn.Text = "✖  Cancel"
-CancelSaveBtn.Font = Enum.Font.GothamBold
-CancelSaveBtn.TextColor3 = C.White
-CancelSaveBtn.TextSize = 14
-CancelSaveBtn.BackgroundColor3 = C.Red
-CancelSaveBtn.AutoButtonColor = false
-CancelSaveBtn.ZIndex = 32
-CancelSaveBtn.Parent = SaveCard
-addCorner(CancelSaveBtn, 8)
-hoverColor(CancelSaveBtn, C.Red, C.RedDark)
-
--- Click the dark area behind card to cancel
-SaveOverlay.MouseButton1Click:Connect(function()
-    SaveOverlay.Visible = false
-end)
+local function makeModalBtn(txt, x, col)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(0.38, 0, 0.18, 0)
+    b.Position = UDim2.new(x, 0, 0.72, 0)
+    b.BackgroundColor3 = col
+    b.BackgroundTransparency = 0.8
+    b.Text = txt
+    b.TextColor3 = col
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 10
+    b.ZIndex = 22
+    b.Parent = ModalBox
+    addCorner(b, 4)
+    addStroke(b, col, 1)
+    return b
+end
+local ConfirmBtn = makeModalBtn("SAVE", 0.1, Theme.Green)
+local CancelBtn  = makeModalBtn("CANCEL", 0.52, Theme.Red)
 
 -- ================================================================
---  SECTION 16 : FLOATING ORB WIDGET (Minimized State)
+--  SEC 13: MINI FLOATING BALL (REDUCED SIZE 50x50)
 -- ================================================================
-local WidgetContainer = Instance.new("Frame")
-WidgetContainer.Name = "FloatingWidget"
-WidgetContainer.Size = UDim2.new(0, 90, 0, 90)
-WidgetContainer.Position = UDim2.new(0.92, -45, 0.5, -45)
-WidgetContainer.BackgroundTransparency = 1
-WidgetContainer.Visible = false
-WidgetContainer.ZIndex = 50
-WidgetContainer.Parent = ScreenGui
+local Widget = Instance.new("Frame")
+Widget.Size = UDim2.new(0, 50, 0, 50)  -- EXACTLY 1/3 SMALLER AS REQUESTED
+Widget.Position = UDim2.new(0.9, 0, 0.5, 0)
+Widget.BackgroundTransparency = 1
+Widget.Visible = false
+Widget.ZIndex = 30
+Widget.Parent = ScreenGui
 
--- The main orb
 local Orb = Instance.new("Frame")
-Orb.Name = "Orb"
-Orb.Size = UDim2.new(0, 70, 0, 70)
-Orb.Position = UDim2.new(0.5, -35, 0.5, -35)
-Orb.BackgroundColor3 = C.BgPanel
-Orb.ZIndex = 51
-Orb.Parent = WidgetContainer
-addFullCircle(Orb)
+Orb.Size = UDim2.new(1, 0, 1, 0)
+Orb.BackgroundColor3 = Theme.Panel
+Orb.ZIndex = 31
+Orb.Parent = Widget
+addCircle(Orb)
+addStroke(Orb, Theme.Outline, 1)
 
-local orbStroke, orbStrokeGrad = addGradStroke(Orb, C.Cyan, C.Magenta, 3)
-
--- Orb glow inner ring
-local OrbGlow = Instance.new("Frame")
-OrbGlow.Size = UDim2.new(0.75, 0, 0.75, 0)
-OrbGlow.Position = UDim2.new(0.125, 0, 0.125, 0)
-OrbGlow.BackgroundColor3 = C.Cyan
-OrbGlow.BackgroundTransparency = 0.8
-OrbGlow.ZIndex = 52
-OrbGlow.Parent = Orb
-addFullCircle(OrbGlow)
-
--- Music icon in center
 local OrbIcon = Instance.new("TextLabel")
 OrbIcon.Size = UDim2.new(1, 0, 1, 0)
 OrbIcon.BackgroundTransparency = 1
-OrbIcon.Text = "🎵"
-OrbIcon.TextSize = 30
-OrbIcon.ZIndex = 53
+OrbIcon.Text = "⛭"
+OrbIcon.TextColor3 = Theme.Accent
+OrbIcon.TextSize = 22
+OrbIcon.ZIndex = 32
 OrbIcon.Parent = Orb
 
--- Invisible click area covering the orb
-local OrbClickArea = Instance.new("TextButton")
-OrbClickArea.Name = "OrbClickArea"
-OrbClickArea.Size = UDim2.new(1, 0, 1, 0)
-OrbClickArea.BackgroundTransparency = 1
-OrbClickArea.Text = ""
-OrbClickArea.ZIndex = 54
-OrbClickArea.Parent = Orb
+-- Elegant tiny lock indicator
+local isLocked = true
+local LockDot = Instance.new("Frame")
+LockDot.Size = UDim2.new(0, 10, 0, 10)
+LockDot.Position = UDim2.new(1, -8, 0, -2)
+LockDot.BackgroundColor3 = Theme.Red
+LockDot.ZIndex = 33
+LockDot.Parent = Widget
+addCircle(LockDot)
+addStroke(LockDot, Theme.Black, 2)
 
--- Padlock button (top-right corner of widget)
-local isOrbLocked = true
-
-local LockBtn = Instance.new("TextButton")
-LockBtn.Name = "LockBtn"
-LockBtn.Size = UDim2.new(0, 28, 0, 28)
-LockBtn.Position = UDim2.new(1, -22, 0, -4)
-LockBtn.BackgroundColor3 = C.Red
-LockBtn.Text = "🔒"
-LockBtn.TextSize = 13
-LockBtn.Font = Enum.Font.GothamBold
-LockBtn.AutoButtonColor = false
-LockBtn.ZIndex = 55
-LockBtn.Parent = WidgetContainer
-addFullCircle(LockBtn)
-addStroke(LockBtn, C.White, 1.5)
+local ClickArea = Instance.new("TextButton")
+ClickArea.Size = UDim2.new(1, 0, 1, 0)
+ClickArea.BackgroundTransparency = 1
+ClickArea.Text = ""
+ClickArea.ZIndex = 35
+ClickArea.Parent = Widget
 
 -- ================================================================
---  SECTION 17 : GLOBAL INPUT SYSTEM
---  ONE handler for mouse move, ONE for mouse up.
---  This prevents all dragging conflicts!
+--  SEC 14: FLAWLESS INPUT & DRAG LOGIC
 -- ================================================================
-local mainDrag = {
-    active = false,
-    startMouse = Vector3.new(),
-    startPos = UDim2.new()
-}
+local dMain = {active=false, sm=Vector3.new(), sp=UDim2.new()}
+local dOrb  = {active=false, sm=Vector3.new(), sp=UDim2.new()}
+local cOrb  = {tracking=false, sm=Vector3.new()}
+local aSld  = nil
 
-local orbDrag = {
-    active = false,
-    startMouse = Vector3.new(),
-    startPos = UDim2.new(),
-    movedDistance = 0
-}
-
-local orbClickInfo = {
-    tracking = false,
-    startMouse = Vector3.new()
-}
-
-local activeSlider = nil  -- { bg, fill, lbl, knob, typ }
-
--- MAIN WINDOW: Start drag from TopBar
-TopBar.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        mainDrag.active = true
-        mainDrag.startMouse = input.Position
-        mainDrag.startPos = MainFrame.Position
+TopBar.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        dMain.active=true; dMain.sm=i.Position; dMain.sp=MainFrame.Position
     end
 end)
 
--- FLOATING ORB: Start drag / click from OrbClickArea
-OrbClickArea.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.MouseButton1
-        or input.UserInputType == Enum.UserInputType.Touch then
-        -- Always start tracking for click detection
-        orbClickInfo.tracking = true
-        orbClickInfo.startMouse = input.Position
-
-        -- Only start drag if UNLOCKED
-        if not isOrbLocked then
-            orbDrag.active = true
-            orbDrag.startMouse = input.Position
-            orbDrag.startPos = WidgetContainer.Position
-            orbDrag.movedDistance = 0
-        end
+ClickArea.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        cOrb.tracking=true; cOrb.sm=i.Position
+        if not isLocked then dOrb.active=true; dOrb.sm=i.Position; dOrb.sp=Widget.Position end
     end
 end)
+-- Right click to toggle lock
+ClickArea.MouseButton2Click:Connect(function()
+    isLocked = not isLocked
+    LockDot.BackgroundColor3 = isLocked and Theme.Red or Theme.Green
+end)
 
--- SLIDER: Start drag from slider background
-local function bindSliderInput(bg, fill, lbl, knob, typ)
-    bg.InputBegan:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1
-            or input.UserInputType == Enum.UserInputType.Touch then
-            activeSlider = {
-                bg = bg,
-                fill = fill,
-                lbl = lbl,
-                knob = knob,
-                typ = typ
-            }
-            -- Immediately update to click position
-            local pct = math.clamp(
-                (input.Position.X - bg.AbsolutePosition.X) / bg.AbsoluteSize.X, 0, 1
-            )
-            fill.Size = UDim2.new(pct, 0, 1, 0)
-            if typ == "Vol" then
-                local vol = pct * 2
-                sound.Volume = vol
-                lbl.Text = "🔊 Vol: " .. math.floor(vol * 100) .. "%"
-            elseif typ == "Spd" then
-                local spd = 0.5 + (pct * 1.5)
-                sound.PlaybackSpeed = spd
-                lbl.Text = string.format("⚡ Spd: %.2fx", spd)
-            end
+local function bindSlider(bg, fill, typ)
+    bg.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 then
+            aSld = {bg=bg, fill=fill, typ=typ}
+            local p = math.clamp((i.Position.X - bg.AbsolutePosition.X)/bg.AbsoluteSize.X, 0, 1)
+            fill.Size = UDim2.new(p, 0, 1, 0)
+            if typ=="v" then sound.Volume = p*2
+            elseif typ=="s" then sound.PlaybackSpeed = 0.5 + (p*1.5) end
         end
     end)
 end
+bindSlider(VolBg, VolFill, "v"); bindSlider(SpdBg, SpdFill, "s")
 
-bindSliderInput(VolBg, VolFill, VolLbl, VolKnob, "Vol")
-bindSliderInput(SpdBg, SpdFill, SpdLbl, SpdKnob, "Spd")
-
--- ================================================================
---  SECTION 18 : SINGLE GLOBAL MOUSE MOVE HANDLER
--- ================================================================
-UserInputService.InputChanged:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseMovement
-        and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
+UserInputService.InputChanged:Connect(function(i)
+    if i.UserInputType ~= Enum.UserInputType.MouseMovement then return end
+    if dMain.active then
+        local dx = i.Position.X - dMain.sm.X; local dy = i.Position.Y - dMain.sm.Y
+        MainFrame.Position = UDim2.new(dMain.sp.X.Scale, dMain.sp.X.Offset+dx, dMain.sp.Y.Scale, dMain.sp.Y.Offset+dy)
     end
-
-    -- MAIN WINDOW DRAG
-    if mainDrag.active then
-        local delta = input.Position - mainDrag.startMouse
-        MainFrame.Position = UDim2.new(
-            mainDrag.startPos.X.Scale,
-            mainDrag.startPos.X.Offset + delta.X,
-            mainDrag.startPos.Y.Scale,
-            mainDrag.startPos.Y.Offset + delta.Y
-        )
+    if dOrb.active then
+        local dx = i.Position.X - dOrb.sm.X; local dy = i.Position.Y - dOrb.sm.Y
+        Widget.Position = UDim2.new(dOrb.sp.X.Scale, dOrb.sp.X.Offset+dx, dOrb.sp.Y.Scale, dOrb.sp.Y.Offset+dy)
     end
-
-    -- ORB DRAG (only when unlocked)
-    if orbDrag.active then
-        local delta = input.Position - orbDrag.startMouse
-        orbDrag.movedDistance = delta.Magnitude
-        WidgetContainer.Position = UDim2.new(
-            orbDrag.startPos.X.Scale,
-            orbDrag.startPos.X.Offset + delta.X,
-            orbDrag.startPos.Y.Scale,
-            orbDrag.startPos.Y.Offset + delta.Y
-        )
+    if aSld then
+        local p = math.clamp((i.Position.X - aSld.bg.AbsolutePosition.X)/aSld.bg.AbsoluteSize.X, 0, 1)
+        aSld.fill.Size = UDim2.new(p, 0, 1, 0)
+        if aSld.typ=="v" then sound.Volume = p*2 elseif aSld.typ=="s" then sound.PlaybackSpeed = 0.5+(p*1.5) end
     end
+end)
 
-    -- SLIDER DRAG
-    if activeSlider then
-        local bg = activeSlider.bg
-        local fill = activeSlider.fill
-        local lbl = activeSlider.lbl
-        local typ = activeSlider.typ
-
-        local pct = math.clamp(
-            (input.Position.X - bg.AbsolutePosition.X) / bg.AbsoluteSize.X, 0, 1
-        )
-        fill.Size = UDim2.new(pct, 0, 1, 0)
-
-        if typ == "Vol" then
-            local vol = pct * 2
-            sound.Volume = vol
-            lbl.Text = "🔊 Vol: " .. math.floor(vol * 100) .. "%"
-        elseif typ == "Spd" then
-            local spd = 0.5 + (pct * 1.5)
-            sound.PlaybackSpeed = spd
-            lbl.Text = string.format("⚡ Spd: %.2fx", spd)
+UserInputService.InputEnded:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 then
+        dMain.active=false; aSld=nil; dOrb.active=false
+        if cOrb.tracking then
+            cOrb.tracking = false
+            if (i.Position - cOrb.sm).Magnitude < 5 then
+                MainFrame.Visible = true; Widget.Visible = false
+            end
         end
     end
 end)
 
--- ================================================================
---  SECTION 19 : SINGLE GLOBAL MOUSE RELEASE HANDLER
--- ================================================================
-UserInputService.InputEnded:Connect(function(input)
-    if input.UserInputType ~= Enum.UserInputType.MouseButton1
-        and input.UserInputType ~= Enum.UserInputType.Touch then
-        return
-    end
-
-    -- End main drag
-    mainDrag.active = false
-
-    -- End slider drag
-    activeSlider = nil
-
-    -- End orb drag AND check if it was a click
-    if orbClickInfo.tracking then
-        orbClickInfo.tracking = false
-        local dist = (input.Position - orbClickInfo.startMouse).Magnitude
-
-        -- If mouse moved less than 8 pixels, it was a CLICK not a drag
-        if dist < 8 then
-            -- >>> OPEN THE UI! <<<
-            MainFrame.Visible = true
-            WidgetContainer.Visible = false
-        end
-    end
-    orbDrag.active = false
-end)
+MinimizeBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false; Widget.Visible = true end)
 
 -- ================================================================
---  SECTION 20 : MINIMIZE / HIDE BUTTON
+--  SEC 15: PLAYBACK BUTTONS
 -- ================================================================
-MinimizeBtn.MouseButton1Click:Connect(function()
-    MainFrame.Visible = false
-    WidgetContainer.Visible = true
-end)
-
--- ================================================================
---  SECTION 21 : PADLOCK LOCK / UNLOCK TOGGLE
--- ================================================================
-LockBtn.MouseButton1Click:Connect(function()
-    isOrbLocked = not isOrbLocked
-    if isOrbLocked then
-        tw(LockBtn, {BackgroundColor3 = C.Red}, 0.2)
-        LockBtn.Text = "🔒"
-    else
-        tw(LockBtn, {BackgroundColor3 = C.Green}, 0.2)
-        LockBtn.Text = "🔓"
-    end
-end)
-
--- ================================================================
---  SECTION 22 : PLAYBACK CONTROLS
--- ================================================================
-local currentTrackName = ""
-
 PlayBtn.MouseButton1Click:Connect(function()
     local id = InputID.Text:match("%d+")
     if not id then return end
-
-    if sound.SoundId == "rbxassetid://" .. id and sound.IsPaused then
-        sound:Resume()
-    else
-        sound.SoundId = "rbxassetid://" .. id
-        sound:Play()
-    end
-
-    StatusLabel.Text = "▶  N O W   P L A Y I N G"
-    StatusLabel.TextColor3 = C.Cyan
-
-    if currentTrackName ~= "" then
-        NowPlayingText.Text = currentTrackName
-    else
-        NowPlayingText.Text = "ID: " .. id
-    end
-    NowPlayingText.TextColor3 = C.White
+    if sound.SoundId == "rbxassetid://"..id and sound.IsPaused then sound:Resume() else sound.SoundId = "rbxassetid://"..id; sound:Play() end
+    StatusText.Text = "N O W   P L A Y I N G"
+    TrackName.Text = "ID: " .. id
 end)
-
-PauseBtn.MouseButton1Click:Connect(function()
-    sound:Pause()
-    StatusLabel.Text = "⏸  P A U S E D"
-    StatusLabel.TextColor3 = C.Yellow
-end)
-
-StopBtn.MouseButton1Click:Connect(function()
-    sound:Stop()
-    StatusLabel.Text = "⏹  S T O P P E D"
-    StatusLabel.TextColor3 = C.Red
-    ProgFill.Size = UDim2.new(0, 0, 1, 0)
-    TimeLabel.Text = "0:00 / 0:00"
-    NowPlayingText.Text = "No track loaded"
-    NowPlayingText.TextColor3 = C.TextSub
-    currentTrackName = ""
-
-    -- Reset status after 2 seconds
-    task.delay(2, function()
-        if not sound.IsPlaying and not sound.IsPaused then
-            StatusLabel.Text = "⏸  R E A D Y"
-            StatusLabel.TextColor3 = C.Cyan
-        end
-    end)
-end)
+PauseBtn.MouseButton1Click:Connect(function() sound:Pause(); StatusText.Text = "P A U S E D" end)
+StopBtn.MouseButton1Click:Connect(function() sound:Stop(); StatusText.Text = "S T O P P E D"; ProgFill.Size=UDim2.new(0,0,1,0); TimeLabel.Text="0:00 | 0:00" end)
 
 -- ================================================================
---  SECTION 23 : SAVE OVERLAY LOGIC
+--  SEC 16: SAVE & PLAYLIST LOGIC
 -- ================================================================
-SaveTrackBtn.MouseButton1Click:Connect(function()
-    SaveIDInput.Text = InputID.Text:match("%d+") or ""
-    SaveNameInput.Text = ""
-    SaveOverlay.Visible = true
+SaveBtn.MouseButton1Click:Connect(function() SaveIDIn.Text = InputID.Text:match("%d+") or ""; ModalBg.Visible = true end)
+CancelBtn.MouseButton1Click:Connect(function() ModalBg.Visible = false end)
+ConfirmBtn.MouseButton1Click:Connect(function()
+    if SaveNameIn.Text~="" and SaveIDIn.Text~="" then
+        addSong(SaveNameIn.Text, SaveIDIn.Text:match("%d+")); ModalBg.Visible = false; SaveNameIn.Text = ""; loadPlaylistUI()
+    end
 end)
 
-CancelSaveBtn.MouseButton1Click:Connect(function()
-    SaveOverlay.Visible = false
-end)
+function loadPlaylistUI()
+    for _,c in pairs(ScrollList:GetChildren()) do if c:IsA("Frame") then c:Destroy() end end
+    local songs = loadSongs()
+    for idx, s in ipairs(songs) do
+        local c = Instance.new("Frame")
+        c.Size = UDim2.new(1, 0, 0, 30)
+        c.BackgroundColor3 = Theme.Black
+        c.BackgroundTransparency = 0.5
+        c.ZIndex = 6
+        c.Parent = ScrollList
+        addCorner(c, 4); addStroke(c, Theme.Outline, 1)
 
--- ================================================================
---  SECTION 24 : PLAYLIST LOADING & RENDERING
--- ================================================================
-local function refreshPlaylist()
-    -- Clear existing cards
-    for _, child in pairs(ScrollList:GetChildren()) do
-        if child:IsA("Frame") then
-            child:Destroy()
-        end
+        local t = Instance.new("TextLabel")
+        t.Size = UDim2.new(0.6, 0, 1, 0)
+        t.Position = UDim2.new(0.05, 0, 0, 0)
+        t.BackgroundTransparency = 1
+        t.Text = s.Name
+        t.TextColor3 = Theme.White
+        t.Font = Enum.Font.Gotham
+        t.TextSize = 10
+        t.TextXAlignment = Enum.TextXAlignment.Left
+        t.ZIndex = 6
+        t.Parent = c
+
+        local pb = Instance.new("TextButton")
+        pb.Size = UDim2.new(0.15, 0, 0.7, 0)
+        pb.Position = UDim2.new(0.65, 0, 0.15, 0)
+        pb.BackgroundColor3 = Theme.PanelLight
+        pb.Text = "▶"
+        pb.TextColor3 = Theme.Accent
+        pb.Font = Enum.Font.Gotham
+        pb.TextSize = 10
+        pb.ZIndex = 6
+        pb.Parent = c
+        addCorner(pb, 4); addStroke(pb, Theme.Outline, 1)
+        pb.MouseButton1Click:Connect(function() InputID.Text = s.ID; sound.SoundId = "rbxassetid://"..s.ID; sound:Play(); StatusText.Text = "N O W   P L A Y I N G"; TrackName.Text = s.Name end)
+
+        local db = Instance.new("TextButton")
+        db.Size = UDim2.new(0.15, 0, 0.7, 0)
+        db.Position = UDim2.new(0.82, 0, 0.15, 0)
+        db.BackgroundColor3 = Theme.PanelLight
+        db.Text = "✖"
+        db.TextColor3 = Theme.Red
+        db.Font = Enum.Font.Gotham
+        db.TextSize = 10
+        db.ZIndex = 6
+        db.Parent = c
+        addCorner(db, 4); addStroke(db, Theme.Outline, 1)
+        db.MouseButton1Click:Connect(function() removeSong(idx); loadPlaylistUI() end)
     end
-
-    local songs = loadSongsFromFile()
-    SongCountLabel.Text = #songs .. " track" .. (#songs == 1 and "" or "s") .. " saved"
-
-    for index, song in ipairs(songs) do
-        -- Song Card
-        local card = Instance.new("Frame")
-        card.Name = "SongCard_" .. index
-        card.Size = UDim2.new(1, 0, 0, 52)
-        card.BackgroundColor3 = C.BgDark
-        card.ZIndex = 5
-        card.Parent = ScrollList
-        addCorner(card, 8)
-
-        -- Hover effect on card
-        card.InputBegan:Connect(function(inp)
-            if inp.UserInputType == Enum.UserInputType.MouseMovement then
-                tw(card, {BackgroundColor3 = C.BgInput}, 0.15)
-            end
-        end)
-        card.InputEnded:Connect(function(inp)
-            if inp.UserInputType == Enum.UserInputType.MouseMovement then
-                tw(card, {BackgroundColor3 = C.BgDark}, 0.15)
-            end
-        end)
-
-        -- Track number
-        local numLabel = Instance.new("TextLabel")
-        numLabel.Size = UDim2.new(0.1, 0, 1, 0)
-        numLabel.Position = UDim2.new(0.02, 0, 0, 0)
-        numLabel.BackgroundTransparency = 1
-        numLabel.Text = tostring(index)
-        numLabel.TextColor3 = C.Grey
-        numLabel.Font = Enum.Font.GothamBold
-        numLabel.TextSize = 12
-        numLabel.ZIndex = 6
-        numLabel.Parent = card
-
-        -- Song name & ID
-        local infoLabel = Instance.new("TextLabel")
-        infoLabel.Size = UDim2.new(0.52, 0, 1, 0)
-        infoLabel.Position = UDim2.new(0.12, 0, 0, 0)
-        infoLabel.BackgroundTransparency = 1
-        infoLabel.RichText = true
-        infoLabel.Text = "<font color='#F0F0FF'><b>" .. song.Name .. "</b></font>"
-            .. "\n<font color='#8C8CA5' size='10'>ID: " .. song.ID .. "</font>"
-        infoLabel.TextColor3 = C.White
-        infoLabel.Font = Enum.Font.GothamMedium
-        infoLabel.TextSize = 13
-        infoLabel.TextXAlignment = Enum.TextXAlignment.Left
-        infoLabel.TextYAlignment = Enum.TextYAlignment.Center
-        infoLabel.ZIndex = 6
-        infoLabel.Parent = card
-
-        -- Play Button
-        local playCardBtn = Instance.new("TextButton")
-        playCardBtn.Size = UDim2.new(0.16, 0, 0.65, 0)
-        playCardBtn.Position = UDim2.new(0.66, 0, 0.175, 0)
-        playCardBtn.BackgroundColor3 = C.Cyan
-        playCardBtn.Text = "▶"
-        playCardBtn.TextColor3 = C.BgDeep
-        playCardBtn.TextSize = 16
-        playCardBtn.Font = Enum.Font.GothamBlack
-        playCardBtn.AutoButtonColor = false
-        playCardBtn.ZIndex = 7
-        playCardBtn.Parent = card
-        addCorner(playCardBtn, 6)
-        hoverColor(playCardBtn, C.Cyan, C.CyanDark)
-
-        playCardBtn.MouseButton1Click:Connect(function()
-            InputID.Text = song.ID
-            currentTrackName = song.Name
-            sound.SoundId = "rbxassetid://" .. song.ID
-            sound:Play()
-            StatusLabel.Text = "▶  N O W   P L A Y I N G"
-            StatusLabel.TextColor3 = C.Cyan
-            NowPlayingText.Text = song.Name
-            NowPlayingText.TextColor3 = C.White
-        end)
-
-        -- Delete Button
-        local delCardBtn = Instance.new("TextButton")
-        delCardBtn.Size = UDim2.new(0.12, 0, 0.65, 0)
-        delCardBtn.Position = UDim2.new(0.84, 0, 0.175, 0)
-        delCardBtn.BackgroundColor3 = C.Red
-        delCardBtn.Text = "🗑"
-        delCardBtn.TextColor3 = C.White
-        delCardBtn.TextSize = 14
-        delCardBtn.Font = Enum.Font.GothamBlack
-        delCardBtn.AutoButtonColor = false
-        delCardBtn.ZIndex = 7
-        delCardBtn.Parent = card
-        addCorner(delCardBtn, 6)
-        hoverColor(delCardBtn, C.Red, C.RedDark)
-
-        delCardBtn.MouseButton1Click:Connect(function()
-            removeSongFromFile(index)
-            refreshPlaylist()
-        end)
-    end
-
-    -- Update canvas size to fit all songs
-    ScrollList.CanvasSize = UDim2.new(0, 0, 0, #songs * 58)
+    ScrollList.CanvasSize = UDim2.new(0,0,0,#songs * 34)
 end
+loadPlaylistUI()
 
 -- ================================================================
---  SECTION 25 : CONFIRM SAVE HANDLER
--- ================================================================
-ConfirmSaveBtn.MouseButton1Click:Connect(function()
-    local name = SaveNameInput.Text
-    local id = SaveIDInput.Text:match("%d+")
-
-    if name and name ~= "" and id and id ~= "" then
-        addSongToFile(name, id)
-        SaveOverlay.Visible = false
-        SaveNameInput.Text = ""
-        SaveIDInput.Text = ""
-        refreshPlaylist()
-    end
-end)
-
--- ================================================================
---  SECTION 26 : RENDER LOOP (Vinyl, Progress, Visualizer, Orb)
+--  SEC 17: RENDER LOOP (Visuals)
 -- ================================================================
 RunService.RenderStepped:Connect(function()
-    -- ─── ORB PULSE & GRADIENT ANIMATION ───
-    if WidgetContainer.Visible then
-        orbStrokeGrad.Rotation = (tick() * 60) % 360
-        local pulse = 1 + math.sin(tick() * 3) * 0.04
-        OrbGlow.BackgroundTransparency = 0.6 + math.sin(tick() * 2) * 0.2
-    end
+    if not MainFrame.Visible then OrbIcon.Rotation = (tick() * 30) % 360; return end
 
-    -- ─── MAIN STROKE GRADIENT SPIN ───
-    if MainFrame.Visible then
-        mainStrokeGrad.Rotation = (tick() * 30) % 360
-    end
-
-    -- Skip heavy updates if UI is hidden
-    if not MainFrame.Visible then return end
-
-    -- ─── VINYL SPIN ───
-    if sound.IsPlaying then
-        Vinyl.Rotation = Vinyl.Rotation + (1.5 * sound.PlaybackSpeed)
-    end
-
-    -- ─── VINYL CENTER COLOR PULSE ───
-    local loudness = sound.PlaybackLoudness or 0
-    local normLoud = math.clamp(loudness / 500, 0, 1)
-    CenterGrad.Rotation = (tick() * 100) % 360
-
-    -- ─── PROGRESS BAR & TIME ───
+    if sound.IsPlaying then Vinyl.Rotation = Vinyl.Rotation + (1.5 * sound.PlaybackSpeed) end
     if sound.IsPlaying and sound.TimeLength > 0 then
-        local progress = sound.TimePosition / sound.TimeLength
-        ProgFill.Size = UDim2.new(progress, 0, 1, 0)
-        TimeLabel.Text = fmtTime(sound.TimePosition) .. " / " .. fmtTime(sound.TimeLength)
+        ProgFill.Size = UDim2.new(sound.TimePosition/sound.TimeLength, 0, 1, 0)
+        TimeLabel.Text = fmtTime(sound.TimePosition) .. "  |  " .. fmtTime(sound.TimeLength)
     end
 
-    -- ─── BASS LEVEL METER ───
-    local bassPct = math.clamp(loudness / 600, 0, 1)
-    tw(LoudnessFill, {Size = UDim2.new(bassPct, 0, 1, 0)}, 0.08)
-    LoudnessFill.BackgroundColor3 = C.Green:Lerp(C.Red, bassPct)
-
-    -- ─── 60-BAR SPECTRUM VISUALIZER ───
-    local bassFactor = math.clamp(loudness / 400, 0.05, 1)
-    local t = tick() * 8
+    local l = sound.PlaybackLoudness or 0
+    local b = math.clamp(l/500, 0.05, 1)
+    local t = tick() * 6
 
     for i, bar in ipairs(bars) do
-        local centerDist = math.abs((TOTAL_BARS / 2) - i) / (TOTAL_BARS / 2)
-
-        -- Dual-wave interference pattern
-        local w1 = math.sin(t - (centerDist * 8))
-        local w2 = math.cos((t * 0.6) + (i * 0.3))
-        local combined = (w1 + w2) * 0.25 + 0.5
-
-        -- Center bars bounce higher than edges
-        local heightMod = 1 - (centerDist * 0.5)
-        local targetH = math.clamp(combined * bassFactor * heightMod, 0.04, 1)
-
-        -- Smooth transition
-        tw(bar, {Size = UDim2.new(1 / TOTAL_BARS, -2, targetH, 0)}, 0.06)
-
-        -- Color: Cyan at center → Magenta at edges
-        bar.BackgroundColor3 = C.Cyan:Lerp(C.Magenta, centerDist + (bassFactor * 0.15))
+        local dist = math.abs((TOTAL_BARS/2) - i) / (TOTAL_BARS/2)
+        local wave = (math.sin(t - (dist*6)) + math.cos((t*0.5)+(i*0.2))) * 0.25 + 0.5
+        local h = math.clamp(wave * b * (1 - dist*0.4), 0.05, 1)
+        tw(bar, {Size = UDim2.new(1/TOTAL_BARS, -2, h, 0)}, 0.08)
+        bar.BackgroundColor3 = Theme.Accent:Lerp(Theme.Accent2, dist + (b*0.2))
     end
 end)
-
--- ================================================================
---  SECTION 27 : INITIALIZATION
--- ================================================================
-refreshPlaylist()
-
--- Welcome status
-StatusLabel.Text = "⏸  R E A D Y"
-StatusLabel.TextColor3 = C.Cyan
